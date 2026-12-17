@@ -11,6 +11,7 @@ import {
   CLE_POSTS, CLE_PROPOSITIONS, deposerBrouillon, sujetsRediges, verifierBrouillon, enregistrerPropositions,
   type Post, type Proposition, type Sujet,
 } from './posts';
+import { calculerRythme, genreDuProchain, publiesSemaine } from './rythme';
 import { listeCaptures, textesDuVisuel, validerVisuel, type Visuel } from './visuels';
 
 // Les entrées de L pour sa routine : une action = une fonction, testable sans réseau (les envois sont injectés).
@@ -86,7 +87,7 @@ async function contexteStats(kv: KV) {
   return { statsATraiter: [{ ...premier, feuilles, ...(tronque ? { tronque: true } : {}) }], statsEnAttente: attente.length };
 }
 
-async function contexte(kv: KV) {
+async function contexte(kv: KV, now = Date.now()) {
   const propositions = Object.values(await kv.hgetall(CLE_PROPOSITIONS)).map(v => JSON.parse(v) as Proposition);
   const propositionEnCours = propositions.sort((a, b) => b.quand - a.quand)[0] ?? null;
   const posts = Object.values(await kv.hgetall(CLE_POSTS)).map(v => JSON.parse(v) as Post);
@@ -98,8 +99,10 @@ async function contexte(kv: KV) {
     const accord = p.accordId ? await lireAccord(kv, p.accordId) : null;
     postsEnAttente.push(accord?.statut === 'modifie' && accord.detail ? { ...p, demande: accord.detail } : p);
   }
+  const memoire = await lireMemoire(kv);
   return {
-    memoire: await lireMemoire(kv),
+    memoire,
+    rythme: calculerRythme({ publies: memoire.publies, proposition: propositionEnCours, rediges, posts }, now),
     aTraiter: await aTraiter(kv),
     propositionEnCours: propositionEnCours ? { ...propositionEnCours, rediges } : null,
     postsEnAttente,
@@ -108,7 +111,7 @@ async function contexte(kv: KV) {
     ...(await contexteStats(kv)),
     dernierBilan: await dernierBilan(kv),
     linkedin: await statutLinkedIn(kv).catch(() => ({ connecte: false })),
-    aujourdhui: new Date().toISOString().slice(0, 10),
+    aujourdhui: new Date(now).toISOString().slice(0, 10),
   };
 }
 
@@ -122,9 +125,12 @@ export async function traiterAction(kv: KV, action: string, corps: Record<string
       const m = await lireMemoire(kv);
       (corps.sujets as Sujet[]).forEach((s, i) =>
         verifierProjets(m, [s?.titre, s?.angle, s?.accroche, s?.pourquoiMoi].filter(x => typeof x === 'string').join('\n'), `le sujet ${i + 1}`));
-      const p = await enregistrerPropositions(kv, corps.sujets as Sujet[]);
+      const now = Date.now();
+      const p = await enregistrerPropositions(kv, corps.sujets as Sujet[], now, genreDuProchain(m.publies, now));
       const liste = p.sujets.map((s, i) => `${i + 1}. ${s.titre}\n   ${s.angle}`).join('\n\n');
-      await deps.envoyer(`Trois sujets pour cette semaine :\n\n${liste}\n\nLequel on développe ?`,
+      const deja = publiesSemaine(m.publies, p.quand).length;
+      const intro = deja ? `Déjà ${deja} post${deja > 1 ? 's' : ''} cette semaine. Trois tips pour le suivant :` : 'Trois sujets pour cette semaine :';
+      await deps.envoyer(`${intro}\n\n${liste}\n\nLequel on développe ?`,
         p.sujets.map((_, i) => ({ texte: String(i + 1), donnee: `sujet:${p.id}:${i}` })));
       await etat(kv, 'propose 3 sujets', 'Tg');
       return { proposition: p };
@@ -146,6 +152,12 @@ export async function traiterAction(kv: KV, action: string, corps: Record<string
       const ancien = brutAncien ? (JSON.parse(brutAncien) as Post) : null;
       if (ancien && propositionId === undefined && ancien.propositionId !== undefined) {
         propositionId = ancien.propositionId; index = ancien.index;
+      }
+      // La boîte et la rédaction peuvent passer à la même heure : un sujet qui a déjà son post n'est pas rédigé deux fois.
+      if (!ancien && propositionId !== undefined) {
+        const double = Object.values(await kv.hgetall(CLE_POSTS)).map(v => JSON.parse(v) as Post)
+          .find(p => p.propositionId === propositionId && p.index === index && p.statut !== 'abandonne');
+        if (double) throw new Refus(`ce sujet a déjà son post (${double.id}) : passe par « revisionDe » pour le réécrire`, 409);
       }
       const memoire = await lireMemoire(kv);
       // Une révision sans visuel garde celui de l'ancien post ; il est revérifié (la mémoire a pu changer).

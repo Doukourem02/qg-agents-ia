@@ -28,7 +28,12 @@ const EXEMPLE = {
     { id: 'p2', sujet: 'Pourquoi je garde la main sur chaque publication', texte: 'Un agent propose, je décide.', hashtags: ['#IA'], statut: 'pret', quand: maintenant - 3 * 86_400_000, aVisuel: false },
     { id: 'p3', sujet: 'Trois semaines avec une équipe d’agents', texte: 'Bilan honnête de trois semaines.', hashtags: ['#retour'], statut: 'publie', quand: maintenant - 9 * 86_400_000, url: 'https://www.linkedin.com/', aVisuel: false },
   ],
-  bilan: {
+  rythme: { objectif: 2, publies: 1, action: 'attendre', raison: 'Un post est prêt : à toi de le publier.' },
+  calendrier: [0, 1, 2, 3].map(n => ({
+    semaine: `exemple-${n}`, lundi: maintenant - n * 7 * 86_400_000, publies: n === 1 ? 2 : 1,
+    jours: Array.from({ length: 7 }, (_, j) => (j === 1 || (n === 1 && j === 3) ? ['Un post publié'] : [])),
+  })),
+  bilans: [{
     id: 'b1', statsId: 's1', semaine: '2026-W45', quand: maintenant - 86_400_000,
     resume: 'Une bonne semaine : le post avec capture a doublé les impressions habituelles.',
     chiffres: [
@@ -38,7 +43,10 @@ const EXEMPLE = {
     marche: ['Les captures de la page : deux fois plus de clics.', 'Les posts publiés le mardi matin.'],
     lecteurs: ['Développeurs web (42 %)', 'Fondateurs de petites équipes'],
     ajustements: ['Plus de visuels, moins de texte seul.', 'Une question ouverte en fin de post.'],
-  },
+  }, {
+    id: 'b0', statsId: 's0', semaine: '2026-W44', quand: maintenant - 8 * 86_400_000, resume: 'Premier bilan.',
+    chiffres: [{ nom: 'Impressions', valeur: '3 487' }, { nom: 'Abonnés', valeur: '1 183' }], marche: [], lecteurs: [], ajustements: [],
+  }],
   statsEnAttente: 1,
 };
 
@@ -64,7 +72,7 @@ async function ouvrirBureau(p) {
 }
 
 async function colonnes(p, nom) {
-  for (const t of ['Sujets de la semaine', 'Posts', 'Bilan']) {
+  for (const t of ['Rythme de la semaine', 'Sujets de la semaine', 'Posts', 'Bilan']) {
     verifier(`${nom} : colonne « ${t} »`, await p.getByRole('heading', { name: new RegExp(`^${t}`) }).count() === 1);
   }
   const ligne = await p.getByText(/^(LinkedIn connecté|LinkedIn non connecté|Pas de connexion au serveur\.)/).count();

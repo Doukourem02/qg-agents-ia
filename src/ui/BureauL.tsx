@@ -6,14 +6,14 @@ import type { VueL } from '@/server/l/vue';
 import { Puce, Titre } from './Panels';
 import { BureauAgent } from './BureauAgent';
 
-// Le bureau de L (modèle commun : BureauAgent.tsx). « Son travail » : ses trois sujets de la semaine, ses posts
-// et le bilan de ses statistiques LinkedIn ; il lit /api/l à l'ouverture puis toutes les 20 secondes.
+// Le bureau de L (modèle commun : BureauAgent.tsx). « Son travail » : le rythme de la semaine, ses trois sujets,
+// ses posts et le bilan de ses statistiques LinkedIn ; il lit /api/l à l'ouverture puis toutes les 20 secondes.
 
 type Post = VueL['posts'][number];
 
 const ORANGE = '#e0753f'; // la couleur du pôle Communication
 
-const FORMATS: Record<string, string> = { texte: 'texte', carte: 'carte', schema: 'schéma', capture: 'capture', carrousel: 'carrousel' };
+const FORMATS: Record<string, string> = { texte: 'texte', carte: 'carte', schema: 'schéma', capture: 'capture', carrousel: 'carrousel', code: 'code', comparatif: 'comparatif', 'avant-apres': 'avant / après', liste: 'liste' };
 
 const STATUTS: Record<Post['statut'], { nom: string; c: string; t: string }> = {
   brouillon: { nom: 'brouillon', c: '#f1f0f5', t: '#6b6880' },
@@ -81,16 +81,79 @@ function LigneLinkedIn({ vue, horsLigne }: { vue: VueL | null; horsLigne: boolea
   return (
     <span className="flex items-center gap-[4px] text-[8px] text-[#6b6880]">
       <span className="h-[5px] w-[5px] rounded-full bg-[#c9c6d6]" />
-      LinkedIn non connecté · <a href="https://mon-qg.vercel.app/api/linkedin/connexion" target="_blank" rel="noreferrer" className="font-semibold text-[#1d1b2e] underline">se connecter</a>
+      LinkedIn non connecté · <a href="/api/linkedin/connexion" target="_blank" rel="noreferrer" className="font-semibold text-[#1d1b2e] underline">se connecter</a>
     </span>
   );
+}
+
+const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+/** Le rythme : où en est la semaine, ce qui vient ensuite, et les posts publiés des 4 dernières semaines. */
+function RythmeSemaine({ vue }: { vue: VueL }) {
+  const { objectif, publies, action, raison } = vue.rythme;
+  return (
+    <section className="mb-[10px] flex flex-wrap items-center gap-x-[16px] gap-y-[6px] rounded-[6px] bg-[#faf9fc] px-[8px] py-[6px]">
+      <div className="min-w-[150px] flex-1">
+        <h4 className="text-[8.5px] font-bold">Rythme de la semaine</h4>
+        <div className="text-[13px] font-bold leading-tight" style={{ color: action === 'rien' ? '#2f9c5a' : ORANGE }}>{publies} / {objectif} <span className="text-[8px]">posts publiés</span></div>
+        <p className="mt-[1px] text-[8px] leading-snug text-[#6b6880]">{raison}</p>
+      </div>
+      <table className="text-[7px] text-[#6b6880]">
+        <caption className="sr-only">Posts publiés, jour par jour, sur 4 semaines</caption>
+        <thead><tr><td />{JOURS.map((j, i) => <th key={i} scope="col" className="w-[15px] font-semibold">{j}</th>)}<td /></tr></thead>
+        <tbody>
+          {vue.calendrier.map((s, n) => (
+            <tr key={s.semaine}>
+              <th scope="row" className="whitespace-nowrap pr-[6px] text-left font-normal">{n === 0 ? 'cette semaine' : `sem. du ${new Date(s.lundi).toLocaleDateString('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' })}`}</th>
+              {s.jours.map((sujets, i) => (
+                <td key={i} className="p-[1px]">
+                  <span title={sujets.join(' · ') || undefined} aria-label={sujets.length ? `publié : ${sujets.join(', ')}` : undefined} role={sujets.length ? 'img' : undefined}
+                    className="mx-auto flex h-[10px] w-[10px] items-center justify-center rounded-[3px] text-[6.5px] font-bold text-white" style={{ background: sujets.length ? ORANGE : '#ecebf2' }}>
+                    {sujets.length > 1 ? sujets.length : ''}
+                  </span>
+                </td>
+              ))}
+              <td className="pl-[6px] font-semibold tabular-nums" style={s.publies >= objectif ? { color: '#2f9c5a' } : undefined}>{s.publies}/{objectif}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** Les chiffres du dernier bilan, semaine après semaine (de la plus ancienne à la plus récente). */
+function Evolution({ bilans }: { bilans: VueL['bilans'] }) {
+  if (bilans.length < 2 || !bilans[0].chiffres.length) return null;
+  const semaines = [...bilans].reverse();
+  const cle = (t: string) => t.trim().toLowerCase();
+  return (<>
+    <Titre><span className="uppercase">D’une semaine à l’autre</span></Titre>
+    <div className="overflow-x-auto">
+      <table className="w-full text-[7px]">
+        <thead><tr className="text-[#6b6880]"><td />{semaines.map(b => <th key={b.id} scope="col" className="pl-[4px] text-right font-normal">{b.semaine.slice(5)}</th>)}</tr></thead>
+        <tbody>
+          {bilans[0].chiffres.map((c, n) => (
+            <tr key={n} className="border-t border-[#f1f0f5]">
+              <th scope="row" className="max-w-[70px] truncate py-[2px] text-left font-normal text-[#6b6880]" title={c.nom}>{c.nom}</th>
+              {semaines.map((b, i) => (
+                <td key={b.id} className={`whitespace-nowrap pl-[4px] text-right tabular-nums ${i === semaines.length - 1 ? 'font-bold' : ''}`}>
+                  {b.chiffres.find(x => cle(x.nom) === cle(c.nom))?.valeur ?? '–'}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </>);
 }
 
 function Sujets({ vue, appliquer }: { vue: VueL; appliquer: (p: NonNullable<VueL['proposition']>) => void }) {
   const showToast = useQG(s => s.showToast);
   const [envoi, setEnvoi] = useState(false);
   const p = vue.proposition;
-  if (!p) return <p className="text-[8px] leading-snug text-[#6b6880]">Les sujets arrivent le lundi matin.</p>;
+  if (!p) return <p className="text-[8px] leading-snug text-[#6b6880]">Les sujets arrivent le lundi matin ; dès le lendemain de ton premier post, L te propose des tips pour le deuxième.</p>;
   const choisir = async (index: number) => {
     if (envoi) return;
     setEnvoi(true);
@@ -102,7 +165,7 @@ function Sujets({ vue, appliquer }: { vue: VueL; appliquer: (p: NonNullable<VueL
       const titre = proposition.sujets[choix]?.titre ?? p.sujets[index].titre;
       showToast(choix !== index ? `Déjà choisi sur Telegram : « ${titre} »` : `Noté : L rédige « ${titre} »`);
       appliquer({
-        id: proposition.id, semaine: proposition.semaine, choix, rediges: p.rediges,
+        id: proposition.id, semaine: proposition.semaine, choix, rediges: p.rediges, ...(p.genre ? { genre: p.genre } : {}),
         sujets: proposition.sujets.map(s => ({ titre: s.titre, angle: s.angle, format: s.format })),
       });
     } catch {
@@ -177,7 +240,7 @@ function Bilan({ vue, relire }: { vue: VueL; relire: () => Promise<void> }) {
   const showToast = useQG(s => s.showToast);
   const champ = useRef<HTMLInputElement>(null);
   const [envoi, setEnvoi] = useState(false);
-  const b = vue.bilan;
+  const b = vue.bilans[0];
   const deposer = async (e: ChangeEvent<HTMLInputElement>) => {
     const fichier = e.target.files?.[0];
     e.target.value = '';
@@ -209,6 +272,7 @@ function Bilan({ vue, relire }: { vue: VueL; relire: () => Promise<void> }) {
             </div>
           ))}
         </div>
+        <Evolution bilans={vue.bilans} />
         <p className="mt-[6px] font-serif text-[8.5px] italic leading-snug">{b.resume}</p>
         <Liste titre="Ce qui a marché" elements={b.marche} />
         <Liste titre="Qui me lit" elements={b.lecteurs} />
@@ -232,10 +296,11 @@ function Panneau() {
   const { vue, horsLigne, relire, appliquerProposition } = useVueL();
   return (
     <BureauAgent agent="L" cle="bureau-l" etat={<LigneLinkedIn vue={vue} horsLigne={horsLigne} />}>
-      {!vue ? <p className="text-[8px] text-[#6b6880]">{horsLigne ? 'Pas de connexion au serveur.' : 'Lecture…'}</p> : (
+      {!vue ? <p className="text-[8px] text-[#6b6880]">{horsLigne ? 'Pas de connexion au serveur.' : 'Lecture…'}</p> : (<>
+        <RythmeSemaine vue={vue} />
         <div className={`grid gap-[14px] ${haut ? 'grid-cols-1' : 'grid-cols-3'}`}>
           <section className="min-w-0">
-            <h4 className="mb-[4px] text-[8.5px] font-bold">Sujets de la semaine {vue.proposition && <span className="font-normal text-[#6b6880]">· {vue.proposition.semaine}</span>}</h4>
+            <h4 className="mb-[4px] text-[8.5px] font-bold">{vue.proposition?.genre === 'tips' ? 'Tips' : 'Sujets'} de la semaine {vue.proposition && <span className="font-normal text-[#6b6880]">· {vue.proposition.semaine}</span>}</h4>
             <Sujets vue={vue} appliquer={appliquerProposition} />
           </section>
           <section className="min-w-0">
@@ -245,11 +310,11 @@ function Panneau() {
               : <p className="text-[8px] leading-snug text-[#6b6880]">Aucun post pour l’instant.</p>}
           </section>
           <section className="min-w-0">
-            <h4 className="mb-[4px] text-[8.5px] font-bold">Bilan {vue.bilan && <span className="font-normal text-[#6b6880]">· {vue.bilan.semaine}</span>}</h4>
+            <h4 className="mb-[4px] text-[8.5px] font-bold">Bilan {vue.bilans[0] && <span className="font-normal text-[#6b6880]">· {vue.bilans[0].semaine}</span>}</h4>
             <Bilan vue={vue} relire={relire} />
           </section>
         </div>
-      )}
+      </>)}
     </BureauAgent>
   );
 }

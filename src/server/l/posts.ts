@@ -6,8 +6,10 @@ import type { Visuel } from './visuels';
 
 // Les propositions de sujets (3 par semaine) et les brouillons de posts, avec leur accord.
 
-export type Sujet = { titre: string; angle: string; accroche: string; pourquoiMoi: string; format: 'texte' | 'carte' | 'schema' | 'capture' | 'carrousel'; source?: string };
-export type Proposition = { id: string; semaine: string; sujets: Sujet[]; choix?: number; quand: number };
+export type Sujet = { titre: string; angle: string; accroche: string; pourquoiMoi: string; format: 'texte' | Visuel['modele']; source?: string };
+/** Des sujets (le premier post de la semaine) ou des tips de développeur (les suivants). */
+export type Genre = 'sujets' | 'tips';
+export type Proposition = { id: string; semaine: string; sujets: Sujet[]; choix?: number; quand: number; /** Absent : des sujets. */ genre?: Genre };
 export type Post = {
   id: string; sujet: string; texte: string; hashtags: string[];
   statut: 'brouillon' | 'en accord' | 'pret' | 'publie' | 'abandonne';
@@ -42,9 +44,9 @@ async function lireProposition(kv: KV, id: string): Promise<Proposition | null> 
   return v ? JSON.parse(v) : null;
 }
 
-export async function enregistrerPropositions(kv: KV, sujets: Sujet[], now = Date.now()): Promise<Proposition> {
+export async function enregistrerPropositions(kv: KV, sujets: Sujet[], now = Date.now(), genre: Genre = 'sujets'): Promise<Proposition> {
   if (!Array.isArray(sujets) || sujets.length !== 3) throw new Refus('il faut exactement 3 sujets');
-  const p: Proposition = { id: nouvelId(), semaine: semaineIso(now), sujets, quand: now };
+  const p: Proposition = { id: nouvelId(), semaine: semaineIso(now), sujets, quand: now, ...(genre === 'tips' ? { genre } : {}) };
   await kv.hset(CLE_PROPOSITIONS, p.id, JSON.stringify(p));
   return p;
 }

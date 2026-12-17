@@ -9,7 +9,8 @@ const T0 = 1_800_000_000_000;
 
 describe('vueL', () => {
   it('sans rien', async () => {
-    expect(await vueL(memoire(), T0)).toEqual({ linkedin: { connecte: false }, proposition: null, posts: [], bilan: null, statsEnAttente: 0 });
+    expect(await vueL(memoire(), T0)).toEqual({ linkedin: { connecte: false }, proposition: null, posts: [], bilans: [], statsEnAttente: 0,
+      rythme: expect.objectContaining({ objectif: 2, publies: 0 }), calendrier: expect.any(Array) });
   });
 
   it('proposition, posts visibles, dépôt en attente, jamais de jeton', async () => {

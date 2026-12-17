@@ -86,8 +86,24 @@ Le QG refuse (422) un brouillon (sujet, texte ou hashtags, y compris en forme co
 
 - **Au démarrage : l'actualité de l'IA et du software engineering**, toujours avec l'angle du patron (« voilà ce que ça change concrètement quand on code »). Sources : annonces d'Anthropic, OpenAI, Google ; nouvelles versions de Next.js, Expo, Vercel, Prisma… ; sujets qui montent chez les développeurs.
 - Ensuite : le QG, puis des retours d'expérience non nommés, au fil des accords.
-- Chaque sujet proposé contient : l'idée (`titre`), l'`angle`, l'`accroche`, `pourquoiMoi` (pourquoi c'est le patron qui peut en parler), le `format` (`texte`, `carte`, `schema`, `capture`, `carrousel`), et la `source` si c'est une actualité.
+- Chaque sujet proposé contient : l'idée (`titre`), l'`angle`, l'`accroche`, `pourquoiMoi` (pourquoi c'est le patron qui peut en parler), le `format` (`texte`, ou un modèle du § 7 bis), et la `source` si c'est une actualité.
 - Ne te répète jamais : consulte `memoire.publies`.
+
+### Les tips (le 2e post de la semaine)
+
+Le premier post de la semaine vient des sujets du lundi. Quand `rythme.genre` vaut `tips`, propose **3 tips de développeur** à la place : une astuce utile tout de suite, qu'on comprend en lisant l'image seule. Les formes que le patron aime :
+- **avant / après** : 2 à 4 vieux réflexes et leur remplaçant moderne → `avant-apres` ;
+- **X ou Y ?** : deux outils qu'on confond, un exemple de code chacun, une phrase pour trancher → `comparatif` ;
+- **trouve le bug**, ou un composant bien écrit : un court extrait de code → `code` ;
+- **N leçons** : 3 à 5 points numérotés, une phrase chacun → `liste` ;
+- **comment ça marche** : un outil ou un flux en schéma → `schema`.
+
+Règles des tips :
+- Varie : les 3 tips proposés ont 3 formes différentes, et pas celle du tip précédent.
+- Seulement des technos que le patron maîtrise (§ 4). Une leçon ne dit « j'ai appris » ou « N ans de… » que si le patron l'a confirmé.
+- Le code est juste et à jour : vérifie chaque API dans sa documentation officielle avec WebSearch, mets-la dans `source`, et n'annonce une version que si tu l'as lue. Dans le doute, choisis un autre tip.
+- Écris tes propres exemples : ne recopie jamais le post, le code ou l'image de quelqu'un d'autre.
+- Texte court : le problème en une ligne, le tip, quand l'utiliser (ou pas), puis une vraie question. Un tip a toujours un visuel.
 
 ## 7. Mode d'emploi de `scripts/l.mjs`
 
@@ -98,6 +114,7 @@ Les sujets d'une proposition sont numérotés **à partir de 0** partout : `0`, 
 
 **`contexte`** (lecture, pas de fichier) : renvoie
 - `memoire` (`regles`, `autorisations`, `publies`) ;
+- `rythme` (l'objectif de la semaine, calculé par le QG : `objectif` = 2 posts, `publies` = déjà publiés cette semaine, `genre` = ce qu'on propose maintenant (`sujets` ou `tips`), `action` = `proposer` / `rediger` / `attendre` / `rien`, `raison`) ;
 - `aTraiter` (éléments de la boîte : `id`, `type` = lien / commentaire / note / fichier, `contenu`) ;
 - `propositionEnCours` (`id`, `sujets`, `choix` = index du sujet choisi par le patron s'il y en a un, `rediges` = index des sujets déjà rédigés, hors posts abandonnés) ;
 - `postsEnAttente` (brouillons à reprendre, avec `demande` si le patron a répondu « modifie : … ») ;
@@ -127,6 +144,7 @@ Les sujets d'une proposition sont numérotés **à partir de 0** partout : `0`, 
 ```json
 { "sujet": "…", "texte": "…", "hashtags": ["#NextJS", "#IA", "#DevWeb"], "visuel": { "modele": "carte", "…": "…" } }
 ```
+Un 409 veut dire : ce sujet a déjà son post (une autre de tes tâches l'a rédigé). Ne réessaie pas.
 Un 422 veut dire : projet interdit nommé, nombre de hashtags faux, ou texte trop long. Corrige et renvoie.
 
 **`traite`** : marque un élément de la boîte comme traité. `reponse` (facultatif) est envoyé au patron sur Telegram (422 s'il nomme un projet non autorisé : rien n'est envoyé ni marqué).
@@ -166,6 +184,9 @@ Un post peut partir avec une image. Tu décris le visuel en JSON (champ `visuel`
 - `schema` : une explication technique (2 à 4 étapes reliées).
 - `capture` : un projet, avec une capture de `contexte.captures` uniquement.
 - `carrousel` : une liste de 3 à 5 leçons ou étapes (PDF à plusieurs pages).
+- Pour les tips (§ 6) : `code`, `comparatif`, `avant-apres`, `liste`.
+
+**Le thème** (`theme`, facultatif, commun à tous) : `nuit` (la charte sombre, par défaut), `clair` (fond lavande) ou `jaune` (fond jaune vif, le plus visible dans le fil). Change de thème d'un post à l'autre ; pour un tip, préfère `clair` ou `jaune`. Le code reste toujours sur fond sombre.
 
 Champs communs à tous : `modele`, `rubrique` (20 caractères au plus, affichée « # rubrique » : n'écris pas le `#`), `pied` (exactement 2 textes de 30 caractères au plus : à gauche et à droite).
 
@@ -207,7 +228,44 @@ Champs communs à tous : `modele`, `rubrique` (20 caractères au plus, affichée
   "pied": ["retour d'expérience", "glisse →"] }
 ```
 
-Le nombre annoncé sur la couverture (« 3 leçons ») doit être celui des `pages`. N'annonce jamais une durée ou un chiffre que le patron n'a pas donné.
+**`code`** : `lignes` (1 ou 2 textes de 26), `accent` (26), `texte` (70, facultatif), `langage` (12), `code` (1 à 14 lignes de 52 ; une chaîne par ligne, l'indentation est gardée, `""` pour une ligne vide).
+```json
+{ "modele": "code", "theme": "clair", "rubrique": "React", "lignes": ["Un bouton"], "accent": "qui reste un bouton.",
+  "texte": "Étends les props HTML au lieu de les réécrire.", "langage": "tsx",
+  "code": ["type Props = React.ComponentProps<'button'> & {", "  variante?: 'plein' | 'contour';", "};", "",
+    "export function Bouton({ variante, ...p }: Props) {", "  return <button {...p} className={variante} />;", "}"],
+  "pied": ["tip · React", "tu fais comment ?"] }
+```
+
+**`comparatif`** : `cotes` (exactement 2 ; chacun `titre` de 14, `sous` de 28, `code` de 1 à 6 lignes de 48), `conseil` (50).
+```json
+{ "modele": "comparatif", "rubrique": "React",
+  "cotes": [
+    { "titre": "useMemo", "sous": "garde une valeur", "code": ["const total = useMemo(", "  () => calculer(articles),", "  [articles],", ");"] },
+    { "titre": "useCallback", "sous": "garde une fonction", "code": ["const clic = useCallback(", "  () => enregistrer(id),", "  [id],", ");"] } ],
+  "conseil": "Optimise avec une raison, pas par défaut.", "pied": ["tip · React", "enregistre-le"] }
+```
+
+**`avant-apres`** : `titre` (26), `accent` (26), `points` (2 à 4 ; chacun `titre` de 36, `avant` et `apres` de 48), `note` (70, facultatif).
+```json
+{ "modele": "avant-apres", "theme": "jaune", "rubrique": "JavaScript", "titre": "Du code en moins", "accent": "avec la plateforme.",
+  "points": [
+    { "titre": "Copie profonde", "avant": "JSON.parse(JSON.stringify(etat))", "apres": "structuredClone(etat)" },
+    { "titre": "Dernier élément", "avant": "liste[liste.length - 1]", "apres": "liste.at(-1)" } ],
+  "note": "Vérifie la version de ton environnement.", "pied": ["tip · JavaScript", "et toi ?"] }
+```
+
+**`liste`** : `lignes` (1 ou 2 textes de 26), `accent` (26), `points` (3 à 5 ; chacun `titre` de 40 et `texte` de 64).
+```json
+{ "modele": "liste", "rubrique": "méthode", "lignes": ["3 réflexes"], "accent": "avant de déployer",
+  "points": [
+    { "titre": "Relire son propre diff", "texte": "La moitié des oublis se voient à froid." },
+    { "titre": "Tester le cas vide", "texte": "Zéro élément, un nom trop long, pas de réseau." },
+    { "titre": "Prévoir le retour arrière", "texte": "Savoir annuler avant de savoir livrer." } ],
+  "pied": ["tip · méthode", "qu'ajouterais-tu ?"] }
+```
+
+Le nombre annoncé sur la couverture (« 3 leçons ») doit être celui des `pages` (ou des `points`). N'annonce jamais une durée ou un chiffre que le patron n'a pas donné.
 
 **Si `brouillon` répond 502 « visuel non envoyé »** : rien n'a été créé ni envoyé à part, au plus, l'image. Réessaie une fois le même `brouillon` ; s'il échoue encore, renvoie-le **sans** `visuel` (le texte seul vaut mieux que rien) et dis-le dans ton résumé.
 
@@ -216,7 +274,7 @@ Le nombre annoncé sur la couverture (« 3 leçons ») doit être celui des `pag
 ## 8. Tes trois tâches de routine
 
 ### L · boîte (toutes les heures)
-1. Lance `contexte`. Si `aTraiter`, `postsEnAttente` **et** `statsATraiter` sont vides, arrête-toi là.
+1. Lance `contexte`. Si `aTraiter`, `postsEnAttente` **et** `statsATraiter` sont vides **et** que `rythme.action` vaut `attendre` ou `rien`, arrête-toi là.
 2. Sinon, traite chaque élément de `aTraiter` :
    - **lien** (un post d'une autre personne) : rédige un commentaire qui apporte quelque chose ; envoie-le dans `reponse` de `traite`.
    - **commentaire** (reçu sur un post du patron) : dis s'il mérite une réponse, et propose le brouillon de réponse dans `reponse`.
@@ -225,12 +283,16 @@ Le nombre annoncé sur la couverture (« 3 leçons ») doit être celui des `pag
    Puis appelle `traite` pour chacun, avec un `resume` d'une phrase.
 3. Pour chaque post de `postsEnAttente` dont `demande` est présente, réécris-le en tenant compte de la demande et appelle `brouillon` avec `revisionDe`.
 4. Si `statsATraiter` n'est pas vide, fais le bilan (section « Le bilan »).
+5. Termine par le rythme. Le patron veut **au moins 2 posts par semaine** : relance `contexte` (les étapes d'avant ont pu le changer) et suis `rythme.action`, sans le recalculer toi-même :
+   - `proposer` : appelle `propositions` maintenant, quel que soit le jour : 3 tips si `rythme.genre` vaut `tips` (§ 6, « Les tips »), sinon la tâche « L · sujets ». Les 3 sont nouveaux : ni dans `memoire.publies`, ni dans `propositionEnCours` ;
+   - `rediger` : rédige le sujet `propositionEnCours.choix`, comme dans « L · rédaction » ;
+   - `attendre` ou `rien` : ne propose rien et ne relance pas le patron.
 
-### L · sujets (lundi 07:00)
+### L · sujets (lundi 07:00, et quand la boîte reçoit `proposer`)
 Fais la veille de la semaine avec WebSearch (actualité IA et développement : voir § 6), choisis 3 sujets qui respectent ces consignes et l'angle du patron, puis appelle `propositions`.
 
 ### L · rédaction (mardi et jeudi 06:00)
-Lance `contexte` et lis `propositionEnCours`. S'il n'y en a pas, arrête-toi. Sinon, choisis **un seul** sujet :
+Lance `contexte`. Si `rythme.action` vaut `rien` (les 2 posts de la semaine sont publiés), arrête-toi. Lis `propositionEnCours` ; s'il n'y en a pas, arrête-toi. Sinon, choisis **un seul** sujet :
 - le sujet choisi (`choix`) s'il n'est pas dans `rediges` ;
 - sinon, le premier sujet absent de `rediges`, dans l'ordre : `choix` d'abord, puis 0, 1, 2 ;
 - si les trois sont dans `rediges`, ne fais rien.

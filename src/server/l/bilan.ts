@@ -52,7 +52,10 @@ export async function enregistrerBilan(kv: KV, b: Omit<Bilan, 'id' | 'quand' | '
   return bilan;
 }
 
-export async function dernierBilan(kv: KV): Promise<Bilan | null> {
-  const tous = Object.values(await kv.hgetall(CLE_BILANS)).map(v => JSON.parse(v) as Bilan);
-  return tous.sort((a, b) => b.quand - a.quand)[0] ?? null;
+/** Les bilans, du plus récent au plus ancien : un seul par semaine (le dernier fait). */
+export async function derniersBilans(kv: KV, max = 4): Promise<Bilan[]> {
+  const tous = Object.values(await kv.hgetall(CLE_BILANS)).map(v => JSON.parse(v) as Bilan).sort((a, b) => b.quand - a.quand);
+  return tous.filter((b, i) => tous.findIndex(x => x.semaine === b.semaine) === i).slice(0, max);
 }
+
+export const dernierBilan = async (kv: KV): Promise<Bilan | null> => (await derniersBilans(kv, 1))[0] ?? null;

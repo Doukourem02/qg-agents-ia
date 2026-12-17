@@ -4,6 +4,7 @@ import { astreinteDuJour, planningSemaine, semaineISO } from '@/sim/astreinte';
 import { idsEnAttente, CLES_ACCORDS, type Accord } from './accords';
 import { lireMemoire } from './l/memoire';
 import { CLE_POSTS, CLE_PROPOSITIONS, sujetsRediges, type Post, type Proposition } from './l/posts';
+import { objectifAtteint } from './l/rythme';
 import { CLES_LIGHT, jourDe } from './light/releve';
 import { OUTILS_SUIVIS } from './light/versions';
 import type { MessageJour } from './light/api';
@@ -99,6 +100,7 @@ const TOUS = [0, 1, 2, 3, 4, 5, 6];
  * Les routines réelles (Claude Code, voir agents/<nom>/CONSIGNES.md). 0 = lundi.
  * - L · sujets : lundi 07:00, propose 3 sujets ;
  * - L · rédaction : mardi et jeudi 06:00, un brouillon envoyé pour accord sur Telegram ;
+ * - L · boîte (toutes les heures) : repropose des sujets tant que la semaine compte moins de 2 posts ;
  * - Light · matin : tous les jours 08:00, le relevé des versions ;
  * - Light · relances : 14:00 et 19:00, seulement si le relevé du jour n'a pas été vu ;
  * - Kuroro · compte rendu du matin : tous les jours 08:15, sur Telegram (QStash) ;
@@ -384,7 +386,8 @@ export async function vuesQG(kv: KV, now = Date.now()): Promise<VuesQG> {
   // comme L (CONSIGNES § 8, rédaction) : rien à écrire sans proposition, ou si chaque sujet est déjà rédigé
   const posts = Object.values(brutPosts).flatMap(v => { const p = lire<Post>(v); return p ? [p] : []; });
   const rediges = courante ? await sujetsRediges(kv, courante, posts) : [];
-  const rienARediger = !courante || courante.sujets.every((_, i) => rediges.includes(i));
+  // … ou si les deux posts de la semaine sont déjà publiés (src/server/l/rythme.ts)
+  const rienARediger = objectifAtteint((await lireMemoire(kv)).publies, now) || !courante || courante.sujets.every((_, i) => rediges.includes(i));
   if (courante && courante.choix === undefined) enAttente.push({ agent: 'L', texte: 'choisir un sujet', ouvre: 'bureauL' });
   if (clara.questions.length) enAttente.push({ agent: 'clara', texte: 'question à répondre', nombre: clara.questions.length, ouvre: 'bureauClara' });
   const luffyVeille = !!luffy && luffy.dernier !== null && !luffy.endormi;
